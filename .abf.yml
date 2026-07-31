@@ -1,3 +1,6 @@
 sources:
-  dovecot-2.4.2.tar.gz: dbf06ceeb7e1659bac26bedd8c7d3d5f26004f4e
-  dovecot-pigeonhole-2.4.2.tar.gz: b25e5fb962d8bba9d189c33878313e7b970d9056
+  dovecot-2.4.4.tar.gz: edc64893e07963a6537ed36ab3dc51a22a146326
+  dovecot-pigeonhole-2.4.4.tar.gz: d59cef0d22189e2448794ff64143fad3dcac652d
+  mboxcrypt.pl: 4b26efd8b6361f061e0c882a2f64dff4237acbc2
+  migration_wuimp_to_dovecot.pl: 178712357776e08c1e42e1364ca215c2bbfd867b
+  procmail2sieve.pl: e9af175be8fde26b5279274345f3503f87d67010
