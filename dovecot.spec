@@ -35,7 +35,6 @@ Source100:	%{name}.rpmlintrc
 
 BuildRequires:	autoconf
 BuildRequires:	automake
-BuildRequires:	libtool-base
 BuildRequires:	slibtool
 BuildRequires:	make
 BuildRequires:	cap-devel
@@ -204,18 +203,27 @@ dovecot-2.4.1-find-libstemmer.patch
 # config subpackages
 find . -name "*~" |xargs rm -rf
 
-libtoolize --force
+# slibtool maps -no-undefined to -Wl,--no-undefined. GNU libtool did not
+# do that on Linux, and Dovecot plugins/helpers resolve symbols from
+# libdovecot only when they are loaded.
+sed -i 's/NOPLUGIN_LDFLAGS="-no-undefined"/NOPLUGIN_LDFLAGS=""/' configure.ac
+
+# Replace GNU libtool with slibtool (needed for cross-compiles)
+rm -f build-aux/ltmain.sh m4/libtool.m4 m4/ltoptions.m4 m4/ltsugar.m4 m4/ltversion.m4 'm4/lt~obsolete.m4'
+slibtoolize --force --copy --install
 aclocal -I m4
 automake -a
 autoconf
 cd *pigeonhole*
-libtoolize --force
+rm -f build-aux/ltmain.sh m4/libtool.m4 m4/ltoptions.m4 m4/ltsugar.m4 m4/ltversion.m4 'm4/lt~obsolete.m4'
+slibtoolize --force --copy --install
 aclocal -I m4
 automake -a
 autoconf
 
 %build
 %serverbuild
+export LIBTOOLIZE=slibtoolize
 
 %configure \
     --enable-header-install \
