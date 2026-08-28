@@ -5,7 +5,6 @@
 %bcond_without pgsql
 %bcond_without sqlite
 %bcond_without sieve
-%bcond_without systemd
 
 # The Sieve plugin needs to reference internal symbols
 %define _disable_ld_no_undefined 1
@@ -13,23 +12,20 @@
 
 %define major %(echo %version |cut -d. -f1-2)
 %define upstreamver %{version}
-#define upstreamver %(echo %version |rev |sed -e 's,\\.,-,' |rev)
 
 Summary:	Secure IMAP and POP3 server
-Name: 		dovecot
+Name:		dovecot
 Version:	2.4.5
 Release:	1
 License:	MIT and LGPLv2 and BSD-like and Public Domain
 Group:		System/Servers
 Url:		https://dovecot.org
-Source0:	http://dovecot.org/releases/%{major}/dovecot-%{upstreamver}.tar.gz
-Source1:	http://dovecot.org/releases/%{major}/dovecot-%{upstreamver}.tar.gz.sig
+Source0:	https://dovecot.org/releases/%{major}/dovecot-%{upstreamver}.tar.gz
 Source2:	%{name}-pamd
-Source3:	%{name}-init
-Source4:	http://dovecot.org/tools/migration_wuimp_to_dovecot.pl
-Source5:	http://dovecot.org/tools/mboxcrypt.pl
-Source6:	http://pigeonhole.dovecot.org/releases/%{major}/dovecot-pigeonhole-%{upstreamver}.tar.gz
-Source7:	http://www.earth.ox.ac.uk/~steve/sieve/procmail2sieve.pl
+Source4:	https://dovecot.org/tools/migration_wuimp_to_dovecot.pl
+Source5:	https://dovecot.org/tools/mboxcrypt.pl
+Source6:	https://pigeonhole.dovecot.org/releases/%{major}/dovecot-pigeonhole-%{upstreamver}.tar.gz
+Source7:	https://www.earth.ox.ac.uk/~steve/sieve/procmail2sieve.pl
 Source20:	dovecot.sysusers
 Source100:	%{name}.rpmlintrc
 
@@ -87,7 +83,7 @@ Dovecot can work with standard mbox and maildir formats and it's fully
 compatible with UW-IMAP and Courier IMAP servers as well as mail clients
 accessing the mailboxes directly.
 
-You can build %{name} with some conditional build swithes;
+You can build %{name} with some conditional build switches;
 
 (ie. use with rpm --rebuild):
 
@@ -233,9 +229,7 @@ export LIBTOOLIZE=slibtoolize
     --with-ssl=openssl \
     --with-ssldir=%{_sysconfdir}/pki/%{name} \
     --with-moduledir=%{_libdir}/%{name}/modules \
-%if %{with systemd}
     --with-systemdsystemunitdir=%{_unitdir} \
-%endif
     --with-nss \
 %if %{with ldap}
     --with-ldap=plugin \
@@ -261,7 +255,6 @@ export LIBTOOLIZE=slibtoolize
 
 %if %{with sieve}
 pushd dovecot-pigeonhole-%{upstreamver}
-touch doc/man/sieve-filter.1
 # Regenerated configure no longer runs AC_PROG_GREP before DC_DOVECOT
 export GREP="${GREP:-grep}"
 %configure \
@@ -273,10 +266,7 @@ popd
 %endif
 
 %install
-rm -rf %{buildroot}
-
 install -d %{buildroot}%{_sysconfdir}/pam.d
-install -d %{buildroot}%{_initrddir}
 install -d %{buildroot}%{_libdir}/%{name}/modules
 install -d %{buildroot}/var/lib/%{name}
 
@@ -285,32 +275,24 @@ install -d %{buildroot}/var/lib/%{name}
 %if %{with sieve}
 pushd dovecot-pigeonhole-%{upstreamver}
 %makeinstall_std
-# temporary borkiness i guess...
-f=%{buildroot}%{_mandir}/man1/sieve-filter.1
-if ! [ -s $f ]; then rm -f $f; fi
 popd
 %endif
 
 cat %{SOURCE2} > %{buildroot}%{_sysconfdir}/pam.d/%{name}
-%if %{without systemd}
-cat %{SOURCE3} > %{buildroot}%{_initrddir}/%{name}
-chmod 0755 %{buildroot}%{_initrddir}/%{name}
-%else
 mkdir -p %{buildroot}%{_sysusersdir}
 cp %{S:20} %{buildroot}%{_sysusersdir}/dovecot.conf
-%endif
-pwd
 cp doc/dovecot.conf %{buildroot}%{_sysconfdir}/%{name}/dovecot.conf
 %if %{with sieve}
-cp -a dovecot-pigeonhole-*/doc/example-config/conf.d %buildroot%{_sysconfdir}/%{name}/
+install -d %{buildroot}%{_sysconfdir}/%{name}/conf.d
+install -m 644 dovecot-pigeonhole-*/doc/example-config/conf.d/*.conf \
+	%{buildroot}%{_sysconfdir}/%{name}/conf.d/
 %endif
-cp %{SOURCE4} .
-cp %{SOURCE5} .
 # procmail2sieve converter
 install -d -m 755 %{buildroot}%{_bindir}
 install %{SOURCE7} -m 755 %{buildroot}%{_bindir}
 perl -pi -e 's|#!/usr/local/bin/perl|#!%{_bindir}/perl|' \
-    %{buildroot}%{_bindir}/procmail2sieve.pl
+	%{buildroot}%{_bindir}/procmail2sieve.pl
+cp %{SOURCE4} %{SOURCE5} .
 
 # placed in doc
 rm -f %{buildroot}%{_sysconfdir}/dovecot*-example.conf
@@ -328,69 +310,6 @@ rm -rf %{buildroot}%{_datadir}/doc/dovecot*
 %preun
 %_preun_service dovecot
 
-%if %{with sieve}
-%post plugins-sieve
-/sbin/service %{name} condrestart > /dev/null 2>&1 || :
-
-%postun plugins-sieve
-if [ "$1" = "0" ]; then
-    /sbin/service %{name} condrestart > /dev/null 2>&1 || :
-fi
-%endif
-
-%if %{with mysql}
-%post plugins-mysql
-/sbin/service %{name} condrestart > /dev/null 2>&1 || :
-
-%postun plugins-mysql
-if [ "$1" = "0" ]; then
-    /sbin/service %{name} condrestart > /dev/null 2>&1 || :
-fi
-%endif
-
-%if %{with pgsql}
-%post plugins-pgsql
-/sbin/service %{name} condrestart > /dev/null 2>&1 || :
-
-%postun plugins-pgsql
-if [ "$1" = "0" ]; then
-    /sbin/service %{name} condrestart > /dev/null 2>&1 || :
-fi
-%endif
-
-%if %{with sqlite}
-%post plugins-sqlite
-/sbin/service %{name} condrestart > /dev/null 2>&1 || :
-
-%postun plugins-sqlite
-if [ "$1" = "0" ]; then
-    /sbin/service %{name} condrestart > /dev/null 2>&1 || :
-fi
-%endif
-
-%if %{with ldap}
-%post plugins-ldap
-/sbin/service %{name} condrestart > /dev/null 2>&1 || :
-
-%postun plugins-ldap
-if [ "$1" = "0" ]; then
-    /sbin/service %{name} condrestart > /dev/null 2>&1 || :
-fi
-%endif
-
-%if %{with gssapi}
-%post plugins-gssapi
-/sbin/service %{name} condrestart > /dev/null 2>&1 || :
-
-%postun plugins-gssapi
-if [ "$1" = "0" ]; then
-    /sbin/service %{name} condrestart > /dev/null 2>&1 || :
-fi
-%endif
-
-%clean
-rm -rf %{buildroot}
-
 %files
 # to preserve security of the ssl password which may be in the config
 # file but also allow the use of the 'deliver' command as any user,
@@ -399,15 +318,12 @@ rm -rf %{buildroot}
 # - AdamW 2008/10
 %doc AUTHORS ChangeLog COPYING* NEWS TODO
 %doc doc/*.sh doc/*.txt doc/*.cnf
+%doc migration_wuimp_to_dovecot.pl mboxcrypt.pl
 %attr(0750,root,mail) %dir %{_sysconfdir}/%{name}
 %attr(0750,root,mail) %dir %{_sysconfdir}/%{name}/conf.d
-%if %{with systemd}
 %{_unitdir}/dovecot.service
 %{_unitdir}/dovecot.socket
 %{_sysusersdir}/dovecot.conf
-%else
-%attr(0755,root,root) %{_initrddir}/%{name}
-%endif
 %config(noreplace) %{_sysconfdir}/pam.d/%{name}
 %{_bindir}/doveadm
 %{_bindir}/doveconf
@@ -452,7 +368,6 @@ rm -rf %{buildroot}
 %{_libdir}/%{name}/libdovecot-dsync.so*
 %{_libdir}/%{name}/libdovecot-language.so*
 %{_libdir}/%{name}/libdovecot-lda.so*
-%{_libdir}/%{name}/libdovecot-ldap.so*
 %{_libdir}/%{name}/libdovecot-login.so*
 %{_libdir}/%{name}/libdovecot-lua.so*
 %{_libdir}/%{name}/libdovecot-sql.so*
@@ -463,8 +378,14 @@ rm -rf %{buildroot}
 %{_libdir}/%{name}/modules/*.so
 %dir %{_libdir}/%{name}/modules/auth
 %{_libdir}/%{name}/modules/auth/*.so
+%if %{with ldap}
 %exclude %{_libdir}/%{name}/modules/auth/libauthdb_ldap.so
+%exclude %{_libdir}/%{name}/modules/dict/libdict_ldap.so
+%endif
+%if %{with gssapi}
 %exclude %{_libdir}/%{name}/modules/auth/libmech_gssapi.so
+%exclude %{_libdir}/%{name}/modules/auth/libmech_gss_spnego.so
+%endif
 %if %{with pgsql}
 %exclude %{_libdir}/%{name}/modules/auth/libdriver_pgsql.so
 %exclude %{_libdir}/%{name}/modules/dict/libdriver_pgsql.so
@@ -480,8 +401,17 @@ rm -rf %{buildroot}
 %exclude %{_libdir}/%{name}/modules/dict/libdriver_sqlite.so
 %exclude %{_libdir}/%{name}/modules/libdriver_sqlite.so
 %endif
+%if %{with sieve}
+%exclude %{_libdir}/%{name}/modules/lib90_sieve_plugin.so
+%exclude %{_libdir}/%{name}/modules/lib95_imap_sieve_plugin.so
+%exclude %{_libdir}/%{name}/modules/lib95_imap_filter_sieve_plugin.so
+%exclude %{_libdir}/%{name}/modules/doveadm/lib10_doveadm_sieve_plugin.so
+%exclude %{_libdir}/%{name}/modules/settings/libmanagesieve_login_settings.so
+%exclude %{_libdir}/%{name}/modules/settings/libmanagesieve_settings.so
+%exclude %{_libdir}/%{name}/modules/settings/libpigeonhole_settings.so
+%exclude %{_mandir}/man1/doveadm-sieve.1*
+%endif
 %dir %{_libdir}/%{name}/modules/dict
-%{_libdir}/%{name}/modules/dict/libdict_ldap.so
 %dir %{_libdir}/%{name}/modules/doveadm
 %{_libdir}/%{name}/modules/doveadm/*.so
 %dir %{_libdir}/%{name}/modules/settings
@@ -494,10 +424,7 @@ rm -rf %{buildroot}
 %{_mandir}/man1/dovecot-sysreport.1*
 %{_mandir}/man1/dovecot-lda.1*
 %{_mandir}/man1/dovecot.1*
-%{_mandir}/man1/sieve-dump.1*
-%{_mandir}/man1/sieved.1*
 %{_mandir}/man7/doveadm-search-query.7*
-%{_mandir}/man7/pigeonhole.7*
 
 %files config-standalone
 %attr(0644,root,mail) %config(noreplace) %{_sysconfdir}/%{name}/dovecot.conf
@@ -509,25 +436,40 @@ rm -rf %{buildroot}
 %{_bindir}/sieve-test
 %{_bindir}/sievec
 %{_bindir}/sieve-dump
-%{_libdir}/%name/libdovecot-sieve.so*
-%{_libdir}/dovecot/libdovecot-managesieve.so*
-%{_libdir}/dovecot/modules/sieve/lib90_sieve_extprograms_plugin.so
-%{_libdir}/dovecot/modules/sieve/lib90_sieve_imapsieve_plugin.so
-%{_libexecdir}/%name/managesieve
-%{_libexecdir}/%name/managesieve-login
+%{_libdir}/%{name}/libdovecot-sieve.so*
+%{_libdir}/%{name}/libdovecot-managesieve.so*
+%{_libdir}/%{name}/modules/lib90_sieve_plugin.so
+%{_libdir}/%{name}/modules/lib95_imap_sieve_plugin.so
+%{_libdir}/%{name}/modules/lib95_imap_filter_sieve_plugin.so
+%dir %{_libdir}/%{name}/modules/sieve
+%{_libdir}/%{name}/modules/sieve/lib90_sieve_extprograms_plugin.so
+%{_libdir}/%{name}/modules/sieve/lib90_sieve_imapsieve_plugin.so
+%{_libdir}/%{name}/modules/doveadm/lib10_doveadm_sieve_plugin.so
+%{_libdir}/%{name}/modules/settings/libmanagesieve_login_settings.so
+%{_libdir}/%{name}/modules/settings/libmanagesieve_settings.so
+%{_libdir}/%{name}/modules/settings/libpigeonhole_settings.so
+%{_libexecdir}/%{name}/managesieve
+%{_libexecdir}/%{name}/managesieve-login
 %{_mandir}/man1/sievec.1*
 %{_mandir}/man1/sieve-filter.1*
 %{_mandir}/man1/sieve-test.1*
+%{_mandir}/man1/sieve-dump.1*
+%{_mandir}/man1/sieved.1*
+%{_mandir}/man1/doveadm-sieve.1*
+%{_mandir}/man7/pigeonhole.7*
 %endif
 
 %if %{with ldap}
 %files plugins-ldap
+%{_libdir}/%{name}/libdovecot-ldap.so*
 %{_libdir}/%{name}/modules/auth/libauthdb_ldap.so
+%{_libdir}/%{name}/modules/dict/libdict_ldap.so
 %endif
 
 %if %{with gssapi}
 %files plugins-gssapi
 %{_libdir}/%{name}/modules/auth/libmech_gssapi.so
+%{_libdir}/%{name}/modules/auth/libmech_gss_spnego.so
 %{_libdir}/%{name}/libdovecot-gssapi.so*
 %endif
 
@@ -556,6 +498,4 @@ rm -rf %{buildroot}
 %dir %{_includedir}/%{name}
 %{_includedir}/%{name}/*
 %{_libdir}/%{name}/dovecot-config
-#{_libdir}/%{name}/modules/*.*a
-#{_libdir}/%{name}/modules/auth/*.*a
 %{_datadir}/aclocal/*.m4
