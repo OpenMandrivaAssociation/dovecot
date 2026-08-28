@@ -17,7 +17,7 @@
 
 Summary:	Secure IMAP and POP3 server
 Name: 		dovecot
-Version:	2.4.4
+Version:	2.4.5
 Release:	1
 License:	MIT and LGPLv2 and BSD-like and Public Domain
 Group:		System/Servers
@@ -253,9 +253,9 @@ autoconf
 
 %if %{with sieve}
 pushd dovecot-pigeonhole-%{upstreamver}
-rm -f configure
-autoreconf -fi
 touch doc/man/sieve-filter.1
+# Regenerated configure no longer runs AC_PROG_GREP before DC_DOVECOT
+export GREP="${GREP:-grep}"
 %configure \
     --disable-static \
     --with-dovecot=../ \
@@ -410,7 +410,6 @@ rm -rf %{buildroot}
 %{_libexecdir}/%{name}/anvil
 %{_libexecdir}/%{name}/auth
 %{_libexecdir}/%{name}/config
-%{_libexecdir}/%{name}/decode2text.sh
 %{_libexecdir}/%{name}/deliver
 %{_libexecdir}/%{name}/dict
 %{_libexecdir}/%{name}/dict-expire
