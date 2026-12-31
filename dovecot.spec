@@ -204,6 +204,9 @@ find . -name "*~" |xargs rm -rf
 # libdovecot only when they are loaded.
 sed -i 's/NOPLUGIN_LDFLAGS="-no-undefined"/NOPLUGIN_LDFLAGS=""/' configure.ac
 
+# Lua 5.5 added an unsigned hash seed to lua_newstate.
+sed -i 's/lua_newstate(dlua_alloc, script);/lua_newstate(dlua_alloc, script, luaL_makeseed(NULL));/' src/lib-lua/dlua-script.c
+
 # Replace GNU libtool with slibtool (needed for cross-compiles)
 rm -f build-aux/ltmain.sh m4/libtool.m4 m4/ltoptions.m4 m4/ltsugar.m4 m4/ltversion.m4 'm4/lt~obsolete.m4'
 slibtoolize --force --copy --install
